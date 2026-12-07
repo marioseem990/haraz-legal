@@ -377,7 +377,7 @@
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form).entries());
       let ok = true;
-      [["#cTopic"], ["#cTitle"], ["#cDetails"]].forEach(([sel]) => {
+      [["#cTopic"], ["#cTitle"], ["#cDetails"], ["#cPhone"]].forEach(([sel]) => {
         const el = $(sel);
         if (!el) return;
         const bad = !String(el.value).trim();
@@ -452,7 +452,7 @@
       meta.innerHTML = `
         <div><dt>التخصص</dt><dd>${esc(record.topic)}</dd></div>
         <div><dt>العنوان</dt><dd>${esc(record.title)}</dd></div>
-        <div><dt>تاريخ الحفظ</dt><dd>${esc(fmtDate(record.createdAt))}</dd></div>
+        <div><dt>تاريخ الإرسال</dt><dd>${esc(fmtDate(record.createdAt))}</dd></div>
         <div><dt>الحالة</dt><dd>${record.sent ? "وصل إلى المكتب" : "محفوظ على هذا الجهاز فقط"}</dd></div>`;
     }
     lastReceiptId = record.id;
