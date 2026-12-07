@@ -1,5 +1,5 @@
 /* HARAZ service worker — offline shell */
-const VERSION = "haraz-v1";
+const VERSION = "haraz-v3";
 const CORE = [
   "./",
   "./index.html",

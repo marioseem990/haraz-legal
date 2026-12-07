@@ -186,7 +186,7 @@
     home: "view-home",
     consult: "view-consult",
     receipt: "view-receipt",
-    "lawyer-register": "view-lawyer-register",
+    admin: "view-admin",
     account: "view-account",
     article: "view-article"
   };
@@ -206,7 +206,7 @@
   }
 
   function updateTabbar(name) {
-    const map = { home: "home", consult: "consult", receipt: "consult", "lawyer-register": "account", account: "account", article: "library" };
+    const map = { home: "home", consult: "consult", receipt: "consult", admin: "account", account: "account", article: "library" };
     const want = map[name] || "home";
     $$(".tabbar a").forEach((a) => a.classList.toggle("active", a.dataset.tab === want));
   }
@@ -239,7 +239,7 @@
       return;
     }
     if (path === "receipt") { showView("receipt"); return; }
-    if (path === "lawyer-register") { showView("lawyer-register"); return; }
+    if (path === "admin") { showView("admin"); openAdmin(); return; }
     if (path === "account") { showView("account"); renderAccount(); return; }
     if (path === "library" && param) { renderArticle(param); showView("article"); return; }
     if (path === "legal") { renderLegal(); showView("article"); return; }
@@ -310,14 +310,14 @@
       </header>
       <div class="article-body">
         <h2>بياناتك</h2>
-        <p>لا يوجد في هذه النسخة خادم يستقبل بياناتك. كل ما تكتبه في نماذج الاستشارة أو تسجيل المحامين يُحفظ داخل متصفح جهازك فقط، ويظل متاحاً لك ما لم تمسحه بنفسك أو تمسح بيانات المتصفح.</p>
+        <p>عند إرسال طلب استشارة، يُرسل النص الذي تكتبه (التخصص، العنوان، الوقائع، الاسم ووسيلة التواصل إن أدخلتها) إلى خادم مكتب حراز ويُحفظ في قاعدة بيانات المكتب، حتى يتمكن المحامي المسؤول من مراجعته والرد عليك. لا تُرسل مستندات ولا صور.</p>
         <h2>ما لا تفعله المنصة</h2>
-        <p>لا تُرسل الطلبات إلى محامين تلقائياً، ولا تنشئ حساباً موثقاً، ولا ترفع مستندات، ولا تحتفظ بنسخة من بياناتك على أي خدمة خارجية.</p>
+        <p>لا تُرسل طلبك إلى أي محامٍ غير صاحب المكتب، ولا تُنشئ حساباً للزوار، ولا ترفع مستندات، ولا تشارك بياناتك مع أي طرف ثالث أو خدمة إعلانية. لوحة المكتب محمية بكلمة مرور، ولا يصل إليها غير المحامي.</p>
         <h2>المحتوى القانوني</h2>
         <p>الموضوعات المنشورة للتوعية العامة فقط، وهي قيد المراجعة القانونية. لا تُعد بديلاً عن استشارة محامٍ يراجع وقائعك ومستنداتك، ولا تصلح أساساً لاتخاذ قرار ملزم بمفردها.</p>
         <h2>التثبيت والعمل دون اتصال</h2>
         <p>يمكن تثبيت الموقع كتطبيق، وعندها تُخزَّن صفحاته الأساسية على جهازك ليعمل دون إنترنت. يمكنك إلغاء التثبيت أو مسح البيانات من إعدادات المتصفح في أي وقت.</p>
-        <div class="article-note"><strong>نسخة تجريبية:</strong> هذه سياسة مبدئية لنسخة الواجهة. قبل الإطلاق الرسمي تُستكمل سياسة خصوصية وشروط استخدام قانونية، ويُراجع المحتوى القانوني بالكامل.</div>
+        <div class="article-note"><strong>قبل الإطلاق الرسمي:</strong> تُراجع سياسة الخصوصية وشروط الاستخدام قانونياً، ويُراجع المحتوى القانوني بالكامل.</div>
       </div>`;
   }
 
@@ -373,7 +373,7 @@
       }, 0);
     });
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form).entries());
       let ok = true;
@@ -402,11 +402,33 @@
         details: String(data.details || "").trim(),
         name: String(data.name || "").trim(),
         contact: String(data.contact || "").trim(),
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
+        sent: false
       };
+
+      const submitBtn = $("#consultSubmit");
+      const label = submitBtn ? submitBtn.textContent : "";
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "جارٍ الإرسال…"; }
+      const res = await api("/api/requests", {
+        method: "POST",
+        body: { topic: record.topic, title: record.title, details: record.details, name: record.name, contact: record.contact }
+      }).catch(() => ({ ok: false, status: 0, data: null }));
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = label || "إرسال الطلب إلى المكتب"; }
+
+      if (res.ok && res.data && res.data.ref) {
+        record.id = res.data.ref;
+        record.sent = true;
+      } else if (res.status === 429) {
+        toast("تم إرسال عدد كبير من الطلبات من هذا الجهاز. جرّب بعد قليل.");
+        return;
+      } else if (res.status === 400 && res.data && res.data.message) {
+        toast(res.data.message);
+        return;
+      }
+
       const list = store.read(K_REQ);
       list.unshift(record);
-      if (!store.write(K_REQ, list)) { toast("تعذّر الحفظ على هذا المتصفح"); return; }
+      store.write(K_REQ, list);
 
       form.reset();
       $$(".field.invalid", form).forEach((f) => f.classList.remove("invalid"));
@@ -416,6 +438,13 @@
   }
 
   function showReceipt(record) {
+    const title = $("#receiptTitle"), sub = $("#receiptSub");
+    if (title) title.textContent = record.sent ? "تم إرسال طلبك" : "لم يُرسل الطلب";
+    if (sub) {
+      sub.textContent = record.sent
+        ? "وصل الطلب إلى مكتب حراز، ويُراجعه المحامي المسؤول. احتفظ بالرقم المرجعي لمتابعته."
+        : "تعذّر الوصول إلى خادم المكتب الآن. الطلب محفوظ على جهازك، وأعد الإرسال عند عودة الاتصال.";
+    }
     const ref = $("#receiptRef");
     if (ref) ref.textContent = record.id;
     const meta = $("#receiptMeta");
@@ -424,7 +453,7 @@
         <div><dt>التخصص</dt><dd>${esc(record.topic)}</dd></div>
         <div><dt>العنوان</dt><dd>${esc(record.title)}</dd></div>
         <div><dt>تاريخ الحفظ</dt><dd>${esc(fmtDate(record.createdAt))}</dd></div>
-        <div><dt>الحالة</dt><dd>محفوظ على هذا الجهاز</dd></div>`;
+        <div><dt>الحالة</dt><dd>${record.sent ? "وصل إلى المكتب" : "محفوظ على هذا الجهاز فقط"}</dd></div>`;
     }
     lastReceiptId = record.id;
   }
@@ -449,61 +478,17 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  نموذج تسجيل المحامين
-   * ------------------------------------------------------------------ */
-  function initLawyerForm() {
-    const form = $("#lawyerForm");
-    if (!form) return;
-    form.addEventListener("input", (e) => {
-      if (e.target.matches("input,textarea,select")) markInvalid(e.target, false);
-    });
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const data = Object.fromEntries(new FormData(form).entries());
-      let ok = true;
-      ["#lName", "#lSpecialty", "#lCity", "#lPhone"].forEach((sel) => {
-        const el = $(sel);
-        if (!el) return;
-        const bad = !String(el.value).trim();
-        markInvalid(el, bad);
-        if (bad) ok = false;
-      });
-      if (!ok) {
-        form.querySelector(".field.invalid input, .field.invalid select")?.focus();
-        toast("أكمل الحقول المطلوبة");
-        return;
-      }
-      const list = store.read(K_LAW);
-      list.unshift({
-        id: "LAW-" + Date.now().toString(36).toUpperCase().slice(-5),
-        name: String(data.name || "").trim(),
-        specialty: String(data.specialty || "").trim(),
-        city: String(data.city || "").trim(),
-        bar: String(data.bar || "").trim(),
-        phone: String(data.phone || "").trim(),
-        bio: String(data.bio || "").trim(),
-        createdAt: new Date().toISOString()
-      });
-      if (!store.write(K_LAW, list)) { toast("تعذّر الحفظ على هذا المتصفح"); return; }
-      form.reset();
-      toast("تم حفظ طلب التسجيل على هذا الجهاز");
-      location.hash = "#/account";
-    });
-  }
-
-  /* ------------------------------------------------------------------ *
    *  حسابي
    * ------------------------------------------------------------------ */
   function renderAccount() {
     const reqs = store.read(K_REQ);
-    const laws = store.read(K_LAW);
 
-    const s1 = $("#statRequests"), s2 = $("#statLawyers"), s3 = $("#statStorage");
+    const s1 = $("#statRequests"), s2 = $("#statSent"), s3 = $("#statStorage");
     if (s1) s1.textContent = ar(reqs.length);
-    if (s2) s2.textContent = ar(laws.length);
+    if (s2) s2.textContent = ar(reqs.filter((r) => r.sent).length);
     if (s3) {
       let bytes = 0;
-      try { bytes = new Blob([JSON.stringify(reqs) + JSON.stringify(laws)]).size; } catch { bytes = 0; }
+      try { bytes = new Blob([JSON.stringify(reqs)]).size; } catch { bytes = 0; }
       s3.textContent = bytes > 1024 ? `${ar((bytes / 1024).toFixed(1))} ك.ب` : `${ar(bytes)} بايت`;
     }
 
@@ -516,7 +501,7 @@
               <h3>${esc(r.title)}</h3>
               <div class="meta"><span><b>${esc(r.topic)}</b></span><span>${esc(r.id)}</span><span>${esc(fmtDate(r.createdAt))}</span></div>
             </div>
-            <span class="chip-status">محفوظ محلياً</span>
+            <span class="chip-status">${r.sent ? "وصل للمكتب" : "على الجهاز فقط"}</span>
           </div>
           <p>${esc(r.details)}</p>
           <div class="item-actions">
@@ -527,24 +512,6 @@
         : `<div class="list-empty">لا توجد طلبات محفوظة بعد.<br><a class="link-gold" href="#/consult">ابدأ طلب استشارة</a></div>`;
     }
 
-    const ll = $("#lawyersList");
-    if (ll) {
-      ll.innerHTML = laws.length ? laws.map((l) => `
-        <article class="list-item">
-          <div class="list-item-top">
-            <div>
-              <h3>${esc(l.name || "بدون اسم")}</h3>
-              <div class="meta"><span><b>${esc(l.specialty)}</b></span><span>${esc(l.city)}</span><span>${esc(l.id)}</span></div>
-            </div>
-            <span class="chip-status">طلب غير مُفعّل</span>
-          </div>
-          <p>${esc(l.bio || "لا توجد نبذة مهنية مضافة.")}</p>
-          <div class="item-actions">
-            <button class="text-btn danger" type="button" data-del-law="${esc(l.id)}">حذف</button>
-          </div>
-        </article>`).join("")
-        : `<div class="list-empty">لا توجد طلبات تسجيل.<br><a class="link-gold" href="#/lawyer-register">سجّل كمحامٍ</a></div>`;
-    }
   }
 
   function initAccountActions() {
@@ -572,21 +539,12 @@
         toast("تم حذف الطلب");
         return;
       }
-      const delLaw = e.target.closest("[data-del-law]");
-      if (delLaw) {
-        const id = delLaw.dataset.delLaw;
-        if (!confirm("حذف طلب التسجيل من هذا الجهاز؟")) return;
-        store.write(K_LAW, store.read(K_LAW).filter((l) => l.id !== id));
-        renderAccount();
-        toast("تم حذف طلب التسجيل");
-      }
     });
 
     $("#clearBtn")?.addEventListener("click", () => {
       if (!confirm("مسح كل بيانات التجربة من هذا الجهاز؟ لا يمكن التراجع.")) return;
       try {
         localStorage.removeItem(K_REQ);
-        localStorage.removeItem(K_LAW);
       } catch { /* تجاهل */ }
       renderAccount();
       toast("تم مسح بيانات التجربة");
@@ -711,12 +669,179 @@
   }
 
   /* ------------------------------------------------------------------ *
+   *  خادم المكتب ولوحة الإدارة
+   * ------------------------------------------------------------------ */
+  const API_BASE = "https://haraz-api.onrender.com";
+  const K_TOKEN = "haraz.admin.token";
+  const STATUS_LABEL = { new: "جديد", contacted: "تم التواصل", closed: "مغلق" };
+
+  async function api(path, opts = {}) {
+    const { method = "GET", body, token } = opts;
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    const res = await fetch(API_BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  const tokenStore = {
+    get() { try { return localStorage.getItem(K_TOKEN) || ""; } catch { return ""; } },
+    set(v) { try { localStorage.setItem(K_TOKEN, v); } catch { /* تجاهل */ } },
+    clear() { try { localStorage.removeItem(K_TOKEN); } catch { /* تجاهل */ } }
+  };
+
+  async function openAdmin() {
+    const login = $("#adminLogin"), panel = $("#adminPanel");
+    if (!login || !panel) return;
+    const token = tokenStore.get();
+    if (!token) { login.hidden = false; panel.hidden = true; return; }
+    const res = await api("/api/admin/session", { token }).catch(() => ({ ok: false, status: 0 }));
+    if (!res.ok) { tokenStore.clear(); login.hidden = false; panel.hidden = true; return; }
+    login.hidden = true;
+    panel.hidden = false;
+    const who = $("#adminWho");
+    if (who) who.textContent = "مسجّل الدخول: " + ((res.data && res.data.username) || "admin");
+    loadAdminRequests();
+  }
+
+  async function loadAdminRequests() {
+    const listEl = $("#adminList"), sync = $("#adminSync");
+    if (!listEl) return;
+    if (sync) sync.textContent = "جارٍ التحديث…";
+    const res = await api("/api/admin/requests", { token: tokenStore.get() }).catch(() => ({ ok: false, status: 0 }));
+    if (!res.ok) {
+      if (res.status === 401) {
+        tokenStore.clear();
+        const login = $("#adminLogin"), panel = $("#adminPanel");
+        if (login) login.hidden = false;
+        if (panel) panel.hidden = true;
+        toast("انتهت الجلسة، سجّل الدخول من جديد");
+      } else if (sync) {
+        sync.textContent = "تعذّر الوصول إلى خادم المكتب";
+      }
+      return;
+    }
+    const rows = (res.data && res.data.requests) || [];
+    const counts = { new: 0, contacted: 0, closed: 0 };
+    rows.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
+    const setStat = (id, v) => { const el = $(id); if (el) el.textContent = ar(v); };
+    setStat("#statNew", counts.new);
+    setStat("#statContacted", counts.contacted);
+    setStat("#statClosed", counts.closed);
+    if (sync) sync.textContent = rows.length ? "آخر تحديث: " + fmtDate(new Date().toISOString()) : "لا توجد طلبات بعد";
+    listEl.innerHTML = rows.length ? rows.map((r) => `
+      <article class="list-item">
+        <div class="list-item-top">
+          <div>
+            <h3>${esc(r.title || "طلب بدون عنوان")}</h3>
+            <div class="meta"><span><b>${esc(r.topic)}</b></span><span>${esc(r.ref)}</span><span>${esc(fmtDate(r.created_at))}</span></div>
+          </div>
+          <span class="chip-status">${esc(STATUS_LABEL[r.status] || r.status)}</span>
+        </div>
+        <p>${esc(r.details)}</p>
+        <div class="meta admin-contact">
+          <span>الاسم: ${esc(r.name || "—")}</span>
+          <span>التواصل: ${esc(r.contact || "—")}</span>
+        </div>
+        ${r.note ? `<p class="admin-note"><b>ملاحظة:</b> ${esc(r.note)}</p>` : ""}
+        <div class="item-actions">
+          <button class="text-btn" type="button" data-status="contacted" data-id="${esc(r.id)}">تم التواصل</button>
+          <button class="text-btn" type="button" data-status="closed" data-id="${esc(r.id)}">إغلاق</button>
+          <button class="text-btn" type="button" data-status="new" data-id="${esc(r.id)}">إرجاع لجديد</button>
+          <button class="text-btn" type="button" data-note="${esc(r.id)}">ملاحظة</button>
+        </div>
+      </article>`).join("")
+      : `<div class="list-empty">لا توجد طلبات بعد. كل طلب يُرسل من الموقع يظهر هنا.</div>`;
+  }
+
+  function initAdmin() {
+    const loginForm = $("#adminLoginForm");
+    loginForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("#adminLoginMsg"), btn = $("#adminLoginBtn");
+      if (msg) msg.textContent = "جارٍ التحقق…";
+      if (btn) btn.disabled = true;
+      const res = await api("/api/admin/login", {
+        method: "POST",
+        body: { username: $("#aUser")?.value || "", password: $("#aPass")?.value || "" }
+      }).catch(() => ({ ok: false, status: 0, data: null }));
+      if (btn) btn.disabled = false;
+      if (res.ok && res.data && res.data.token) {
+        tokenStore.set(res.data.token);
+        if (msg) msg.textContent = "";
+        loginForm.reset();
+        openAdmin();
+      } else if (res.status === 401) {
+        if (msg) msg.textContent = "اسم المستخدم أو كلمة المرور غير صحيحة.";
+      } else {
+        if (msg) msg.textContent = "تعذّر الوصول إلى خادم المكتب. تحقق من الاتصال وأعد المحاولة.";
+      }
+    });
+
+    $("#adminRefresh")?.addEventListener("click", () => loadAdminRequests());
+
+    $("#adminLogout")?.addEventListener("click", () => {
+      tokenStore.clear();
+      const login = $("#adminLogin"), panel = $("#adminPanel");
+      if (login) login.hidden = false;
+      if (panel) panel.hidden = true;
+      toast("تم الخروج من لوحة المكتب");
+    });
+
+    document.addEventListener("click", async (e) => {
+      const statusBtn = e.target.closest("[data-status]");
+      if (statusBtn) {
+        const res = await api("/api/admin/requests/" + statusBtn.dataset.id, {
+          method: "PATCH", body: { status: statusBtn.dataset.status }, token: tokenStore.get()
+        }).catch(() => ({ ok: false }));
+        if (res.ok) { toast("تم تحديث حالة الطلب"); loadAdminRequests(); }
+        else toast("تعذّر تحديث الطلب");
+        return;
+      }
+      const noteBtn = e.target.closest("[data-note]");
+      if (noteBtn) {
+        const note = prompt("ملاحظة داخلية على الطلب (تظهر لك فقط):");
+        if (note === null) return;
+        const res = await api("/api/admin/requests/" + noteBtn.dataset.note, {
+          method: "PATCH", body: { note }, token: tokenStore.get()
+        }).catch(() => ({ ok: false }));
+        if (res.ok) { toast("تم حفظ الملاحظة"); loadAdminRequests(); }
+        else toast("تعذّر حفظ الملاحظة");
+      }
+    });
+
+    $("#adminPassForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("#adminPassMsg");
+      const cur = $("#apCur")?.value || "", next = $("#apNew")?.value || "";
+      if (next.length < 10) {
+        if (msg) msg.textContent = "كلمة المرور الجديدة يجب أن تكون 10 أحرف على الأقل.";
+        return;
+      }
+      if (msg) msg.textContent = "جارٍ الحفظ…";
+      const res = await api("/api/admin/password", {
+        method: "POST", body: { current: cur, next }, token: tokenStore.get()
+      }).catch(() => ({ ok: false, status: 0 }));
+      if (res.ok && res.data && res.data.token) {
+        tokenStore.set(res.data.token);
+        if (msg) msg.textContent = "تم تغيير كلمة المرور بنجاح.";
+        $("#adminPassForm").reset();
+      } else if (res.status === 403) {
+        if (msg) msg.textContent = "كلمة المرور الحالية غير صحيحة.";
+      } else {
+        if (msg) msg.textContent = "تعذّر تغيير كلمة المرور الآن.";
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
    *  الإقلاع
    * ------------------------------------------------------------------ */
   function boot() {
     renderLibrary();
     initConsultForm();
-    initLawyerForm();
+    initAdmin();
     initReceiptActions();
     initAccountActions();
     initInstall();
