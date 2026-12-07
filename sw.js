@@ -1,10 +1,10 @@
 /* HARAZ service worker — offline shell */
-const VERSION = "haraz-v3";
+const VERSION = "haraz-v4";
 const CORE = [
   "./",
   "./index.html",
-  "./style.css",
-  "./app.js",
+  "./style.css?v=4",
+  "./app.js?v=4",
   "./fonts/fonts.css",
   "./manifest.webmanifest",
   "./icon.svg",
