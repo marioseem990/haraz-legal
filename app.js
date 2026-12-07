@@ -415,9 +415,11 @@
       }).catch(() => ({ ok: false, status: 0, data: null }));
       if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = label || "إرسال الطلب إلى المكتب"; }
 
+      let sentOk = false;
       if (res.ok && res.data && res.data.ref) {
         record.id = res.data.ref;
         record.sent = true;
+        sentOk = true;
       } else if (res.status === 429) {
         toast("تم إرسال عدد كبير من الطلبات من هذا الجهاز. جرّب بعد قليل.");
         return;
@@ -434,7 +436,30 @@
       $$(".field.invalid", form).forEach((f) => f.classList.remove("invalid"));
       showReceipt(record);
       location.hash = "#/receipt";
+      if (sentOk) {
+        // انتقال مباشر إلى واتساب المكتب برسالة فيها تفاصيل الطلب؛
+        // ولو منع المتصفح النافذة الجديدة يبقى زر واتساب في الإيصال.
+        try { window.open(buildWaLink(record), "_blank"); } catch (e) { /* تجاهل */ }
+      }
     });
+  }
+
+  function buildWaMessage(record) {
+    const lines = [
+      "مرحباً مكتب حراز، أريد استشارة قانونية.",
+      "سعر الاستشارة: " + PRICE_TEXT,
+      "التخصص: " + (record.topic || "—"),
+      "الموضوع: " + (record.title || "—"),
+      "التفاصيل: " + (record.details || "—"),
+      "الاسم: " + (record.name || "—"),
+      "التواصل: " + (record.contact || "—"),
+      "الرقم المرجعي: " + (record.id || "—")
+    ];
+    return lines.join("\n");
+  }
+
+  function buildWaLink(record) {
+    return "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(buildWaMessage(record));
   }
 
   function showReceipt(record) {
@@ -447,6 +472,8 @@
     }
     const ref = $("#receiptRef");
     if (ref) ref.textContent = record.id;
+    const wa = $("#waSend");
+    if (wa) wa.href = buildWaLink(record);
     const meta = $("#receiptMeta");
     if (meta) {
       meta.innerHTML = `
@@ -672,6 +699,8 @@
    *  خادم المكتب ولوحة الإدارة
    * ------------------------------------------------------------------ */
   const API_BASE = "https://haraz-api.onrender.com";
+  const WA_NUMBER = "201061035175";
+  const PRICE_TEXT = "١٠٠ جنيه";
   const K_TOKEN = "haraz.admin.token";
   const STATUS_LABEL = { new: "جديد", contacted: "تم التواصل", closed: "مغلق" };
 
