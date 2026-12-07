@@ -695,6 +695,8 @@
     const login = $("#adminLogin"), panel = $("#adminPanel");
     if (!login || !panel) return;
     const token = tokenStore.get();
+    // إيقاظ الخادم المجاني أثناء كتابة البيانات، حتى لا يتأخر الدخول
+    api("/api/health").catch(() => {});
     if (!token) { login.hidden = false; panel.hidden = true; return; }
     const res = await api("/api/admin/session", { token }).catch(() => ({ ok: false, status: 0 }));
     if (!res.ok) { tokenStore.clear(); login.hidden = false; panel.hidden = true; return; }
