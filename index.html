@@ -25,7 +25,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://marioseem990.github.io/haraz-legal/icons/og.jpg">
 <meta property="og:locale" content="ar_EG">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <noscript><style>.reveal{opacity:1 !important;transform:none !important}.marquee-track{animation:none}</style></noscript>
 </head>
 <body>
@@ -190,7 +190,7 @@
       </div>
       <div class="principle reveal" data-delay="1">
         <span class="principle-icon"><svg width="20" height="20" aria-hidden="true"><use href="#i-lock"/></svg></span>
-        <div><h3>خصوصية أولاً</h3><p>طلبك يُرسل إلى المكتب فقط ولا يُنشر. لا مستندات مرفوعة، ولا بيانات تُشارك مع أي طرف آخر.</p></div>
+        <div><h3>خصوصية أولاً</h3><p>طلبك يُرسل إلى المكتب فقط ولا يُنشر. لا مستندات مرفوعة، ولا بيانات تُشارك مع أي طرف آخر إلا إذا اخترت أنت إرسال نسخة إلى واتساب المكتب بعد أن ترى نصها كاملاً.</p></div>
       </div>
       <div class="principle reveal" data-delay="2">
         <span class="principle-icon"><svg width="20" height="20" aria-hidden="true"><use href="#i-check"/></svg></span>
@@ -400,7 +400,7 @@
         <div class="price-amount">١٠٠ <small>جنيه</small></div>
         <div class="price-copy">
           <strong>سعر الاستشارة</strong>
-          <span>يُرسل طلبك إلى المكتب، ثم تكمّل التفاصيل على واتساب بنفس السعر.</span>
+          <span>يُرسل طلبك إلى المكتب مباشرة، وإرسال نسخة على واتساب المكتب خطوة اختيارية بنفس السعر.</span>
         </div>
       </div>
 
@@ -471,11 +471,16 @@
           <span>سعر الاستشارة</span>
           <strong>١٠٠ جنيه</strong>
         </div>
+        <div class="wa-preview">
+          <p class="wa-preview-head">اختياري: أرسل نسخة من طلبك إلى واتساب المكتب</p>
+          <p class="wa-preview-sub">لن يُرسل أي شيء إلا إذا ضغطت الزر بالأسفل. هذا هو النص كاملاً كما سيصل إلى واتساب:</p>
+          <pre class="wa-preview-body" id="waPreviewText" dir="rtl">—</pre>
+        </div>
         <a class="btn btn-wa" id="waSend" href="#" target="_blank" rel="noopener">
           <svg width="20" height="20" aria-hidden="true"><use href="#i-chat"/></svg>
           أرسل التفاصيل على واتساب
         </a>
-        <p class="wa-hint" id="waHint">يفتح واتساب المكتب على ٠١٠٦١٠٣٥١٧٥ برسالة فيها تفاصيل طلبك ورقمه المرجعي. إن لم يُفتح تلقائياً اضغط الزر.</p>
+        <p class="wa-hint" id="waHint">بعد الضغط يُفتح واتساب على ٠١٠٦١٠٣٥١٧٥ والرسالة أعلاه جاهزة، وتضغط أنت «إرسال» داخل واتساب. طلبك محفوظ عند المكتب في كل الأحوال.</p>
         <div class="receipt-actions">
           <a class="btn btn-gold" href="#/account">عرض طلباتي</a>
           <a class="btn btn-ghost" href="#/consult" id="newRequest">طلب جديد</a>
@@ -641,6 +646,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
